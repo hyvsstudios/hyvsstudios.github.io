@@ -132,6 +132,11 @@ table.grid{border-collapse:separate;border-spacing:0;width:max-content;min-width
 .grid tr.frow input[type=text],.grid tr.frow select{width:100%;min-width:64px;font-size:12.5px;padding:4px 6px;border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--text,inherit)}
 .grid tr.frow input[type=text].on,.grid tr.frow select.on{border-color:var(--accent);background:var(--accent-soft)}
 .grid td.ck{text-align:center}
+.remblock{margin-bottom:6px}
+.dayrow{display:flex;gap:4px;align-items:center;margin:2px 0 4px 2px;flex-wrap:wrap}
+.dchip{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:26px;padding:0 6px;border:1px solid var(--line);border-radius:13px;font-size:11.5px;cursor:pointer;color:var(--muted);user-select:none}
+.dchip input{display:none}
+.dchip.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .grid .c-rem{min-width:200px}.grid .c-list{min-width:150px}.grid .c-rep{min-width:150px}.grid .c-notes{min-width:220px}.grid .c-zone{min-width:130px}
 .grid .pen{background:none;border:0;font-size:16px;padding:2px 6px;border-radius:7px}
 .grid .pen:hover{background:var(--accent-soft)}
@@ -263,7 +268,13 @@ const isArchiveHeading = l => /^(overdue|completed)$/i.test((l||"").trim());
 const effList = r => isArchiveHeading(r.f.List) ? (r.f.HomeList||"Unassigned") : (r.f.List||"Unassigned");
 const isDone = r => truthy(r.f.Completed) || /^completed$/i.test(r.f.List.trim());
 const isOverdueRow = r => /^overdue$/i.test(r.f.List.trim());
-const remindersOf = r => r.f.Reminders ? r.f.Reminders.split(";").map(s=>s.trim()).filter(Boolean) : [];
+/* A reminder may carry "only on these days": "2026-12-07 01:25@MO,TU,WE,TH,FR". remindersOf gives the
+   plain times; remDays gives {time: "MO,TU,.."} for the ones that have days; joinRems puts them back. */
+const rawRems = r => r.f.Reminders ? r.f.Reminders.split(";").map(s=>s.trim()).filter(Boolean) : [];
+const remindersOf = r => rawRems(r).map(t=>t.split("@")[0].trim());
+const remDays = r => { const m={}; rawRems(r).forEach(t=>{ const i=t.indexOf("@"); if(i>0){ const d=t.slice(i+1).trim().toUpperCase(); if(d) m[t.slice(0,i).trim()]=d; } }); return m; };
+const joinRems = (times,days) => [...new Set(times.filter(Boolean))].sort().map(t=>days[t]?t+"@"+days[t]:t).join(";");
+const DAYCODES=["SU","MO","TU","WE","TH","FR","SA"];
 const isRepeat = r => (r.f.RecurrenceType||"NONE").toUpperCase()!=="NONE" && r.f.RecurrenceType!=="";
 function fmtWhen(s){ // "yyyy-MM-dd HH:mm"
   const m=/^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)$/.exec(s); if(!m) return s;
@@ -463,7 +474,7 @@ function gridRow(r,names){
     <td class="s2"><input type="checkbox" data-c="done" ${done?"checked":""} aria-label="Done"></td>
     <td class="s3"><input type="text" data-t="Title" maxlength="${LIM.title}" value="${esc(f.Title)}" class="${f.Title.trim()?"":"bad"}"></td>
     <td class="c-list"><select data-c="list">${opts.map(o=>`<option ${o===cur?"selected":""}>${esc(o)}</option>`).join("")}</select></td>
-    <td class="c-rem"><div class="rowflex"><input type="datetime-local" data-c="rem" value="${esc(toLocalInput(firstReminder(r)))}">${n>1?`<button class="more" data-pen title="${n} reminders — open the full editor">+${n-1}</button>`:""}</div></td>
+    <td class="c-rem"><div class="rowflex"><input type="datetime-local" data-c="rem" value="${esc(toLocalInput(firstReminder(r)))}">${Object.keys(remDays(r)).length?`<span class="cap" title="Some reminders ring only on certain days — open ✎ to see">⏱ some days only</span>`:""}${n>1?`<button class="more" data-pen title="${n} reminders — open the full editor">+${n-1}</button>`:""}</div></td>
     <td class="c-rep"><select data-c="rep">${REP_OPTS.map(([v,l])=>`<option value="${v}" ${(rep?f.RecurrenceType.toUpperCase():"NONE")===v?"selected":""}>${l}</option>`).join("")}</select>${rep?`<span class="cap">${esc(repeatText(r))}</span>`:""}</td>
     ${ck("imp",truthy(f.Important))}${ck("so",truthy(f.SkipOverdue))}${ck("sc",truthy(f.SkipCompleted))}
     <td class="c-zone"><button class="zb" data-c="zone" title="${esc(f.ReminderZone||"Device time zone")}">🌐 ${esc(zoneShort(f.ReminderZone))}</button></td>
@@ -516,8 +527,10 @@ function bindGrid(app){
     if(c==="done"){ toggleDone(r.id,el.checked); return; }
     if(c==="list"){ if(isArchiveHeading(f.List)) f.HomeList=el.value; else f.List=el.value; }
     else if(c==="rem"){
-      const rest=remindersOf(r).sort().slice(1); const v=fromLocalInput(el.value);
-      f.Reminders=[...new Set([...(v?[v]:[]),...rest])].sort().join(";");
+      const all=remindersOf(r).sort(), rest=all.slice(1), days=remDays(r), v=fromLocalInput(el.value);
+      if(all[0]&&v&&days[all[0]]){ days[v]=days[all[0]]; }
+      if(all[0]&&days[all[0]]&&all[0]!==v) delete days[all[0]];
+      f.Reminders=joinRems([...(v?[v]:[]),...rest],days);
     }
     else if(c==="rep"){ setRepeatType(r,el.value); }
     else if(c==="imp") f.Important=el.checked?"TRUE":"FALSE";
@@ -585,6 +598,7 @@ function taskDialog(id, newListName){
   const f = {...row.f};
   const subs = row.subs.map(s=>({...s}));
   let rems = remindersOf(row).sort();
+  const _rd = remDays(row); let remDay = rems.map(t=>(_rd[t]||"").split(",").filter(Boolean));   /* per-reminder day codes */
   let zone = f.ReminderZone||"";
   const names = lists().map(l=>l.name);
   if(!names.includes(effList(row))) names.push(effList(row));
@@ -629,12 +643,14 @@ function taskDialog(id, newListName){
   q("#l").onchange=()=>{ q("#ln").style.display = q("#l").value==="__new"?"block":"none"; if(q("#l").value==="__new") q("#ln").focus(); };
   /* reminders */
   function drawRems(){
-    q("#rems").innerHTML = rems.length? rems.map((r,i)=>`<div class="sub"><input class="in" type="datetime-local" data-i="${i}" value="${esc(toLocalInput(r))}"><button class="btn sm danger" data-rm="${i}">✕</button></div>`).join("") : `<p class="hint">No reminders.</p>`;
-    d.querySelectorAll("[data-rm]").forEach(b=>b.onclick=()=>{rems.splice(+b.dataset.rm,1);drawRems()});
-    d.querySelectorAll("#rems input").forEach(inp=>inp.onchange=()=>{rems[+inp.dataset.i]=fromLocalInput(inp.value)});
+    const rtv=(q("#rt")?q("#rt").value:(f.RecurrenceType||"NONE")).toUpperCase(), showDays=rtv==="DAILY"||rtv==="WEEKLY";
+    q("#rems").innerHTML = rems.length? rems.map((r,i)=>`<div class="remblock"><div class="sub"><input class="in" type="datetime-local" data-i="${i}" value="${esc(toLocalInput(r))}"><button class="btn sm danger" data-rm="${i}">✕</button></div>${showDays?`<div class="dayrow" title="Ring only on these days (none ticked = the task's repeat days)">${DAYCODES.map(c=>`<label class="dchip ${(remDay[i]||[]).includes(c)?"on":""}"><input type="checkbox" data-di="${i}" data-dc="${c}" ${(remDay[i]||[]).includes(c)?"checked":""}>${c}</label>`).join("")}<span class="small">only on</span></div>`:""}</div>`).join("") : `<p class="hint">No reminders.</p>`;
+    d.querySelectorAll("[data-rm]").forEach(b=>b.onclick=()=>{rems.splice(+b.dataset.rm,1);remDay.splice(+b.dataset.rm,1);drawRems()});
+    d.querySelectorAll("[data-dc]").forEach(cb=>cb.onchange=()=>{ const i=+cb.dataset.di, c=cb.dataset.dc, a=remDay[i]||(remDay[i]=[]); const k=a.indexOf(c); if(cb.checked&&k<0) a.push(c); if(!cb.checked&&k>=0) a.splice(k,1); cb.parentElement.classList.toggle("on",cb.checked); });
+    d.querySelectorAll("#rems input[data-i]").forEach(inp=>inp.onchange=()=>{rems[+inp.dataset.i]=fromLocalInput(inp.value)});
     q("#addRem").disabled = rems.length>=LIM.reminders;
   }
-  q("#addRem").onclick=()=>{const last=rems.length?rems[rems.length-1]:blankRow().f.Reminders; rems.push(last); drawRems()};
+  q("#addRem").onclick=()=>{const last=rems.length?rems[rems.length-1]:blankRow().f.Reminders; rems.push(last); remDay.push([]); drawRems()};
   drawRems();
   /* zone */
   function drawZone(){ q("#zBtn").textContent = zone? zoneDescription(zone) : "Device time zone (default)"; q("#zClear").disabled=!zone; }
@@ -680,7 +696,7 @@ function taskDialog(id, newListName){
       q("#ym").onchange=()=>{f.YearlyMode=q("#ym").value; upd()}; upd();
     }
   }
-  q("#rt").onchange=()=>{f.RecurrenceType=q("#rt").value; drawRepeat()};
+  q("#rt").onchange=()=>{f.RecurrenceType=q("#rt").value; drawRepeat(); drawRems()};
   drawRepeat();
   /* subtasks */
   function drawSubs(){
@@ -708,7 +724,8 @@ function taskDialog(id, newListName){
     // list: archived rows keep their heading and update HomeList
     if(isArchiveHeading(row.f.List) && !(/^completed$/i.test(row.f.List) && !done)){ out.HomeList=listName; }
     else { out.List=listName; out.HomeList=""; }
-    out.Reminders=[...new Set(rems.filter(Boolean))].sort().join(";");
+    { const dm={}; rems.forEach((tm,i)=>{ const a=(remDay[i]||[]); if(tm&&a.length&&!(tm in dm)) dm[tm]=DAYCODES.filter(c=>a.includes(c)).join(","); });
+      out.Reminders=joinRems(rems,(t==="DAILY"||t==="WEEKLY")?dm:{}); }
     out.ReminderZone=zone;
     out.RecurrenceType=t;
     ["Interval","DailyMode","WeeklyDays","MonthlyMode","YearlyMode","DayOfMonth","Month","WeekOrdinal","DayOfWeek","RepeatEnds","RepeatEndDate","RepeatEndCount"].forEach(k=>out[k]="");
@@ -1055,6 +1072,7 @@ function problems(){
     const rem=remindersOf(r);
     if(!isDone(r)&&!isOverdueRow(r)&&!rem.length) p.push({level:"warn",text:`“${t}” has no reminder — Import skips it (Restore keeps it).`});
     if(rem.length>LIM.reminders) p.push({level:"error",text:`“${t}” has more than ${LIM.reminders} reminders.`});
+    Object.values(remDays(r)).forEach(d=>{ if(!/^(MO|TU|WE|TH|FR|SA|SU)(,(MO|TU|WE|TH|FR|SA|SU))*$/.test(d)) p.push({level:"error",text:`“${t}”: reminder days “${d}” must look like MO,TU,WE.`}) });
     rem.forEach(x=>{ if(!/^\d{4}-\d\d-\d\d \d\d:\d\d$/.test(x)) p.push({level:"error",text:`“${t}”: reminder “${x}” must look like 2027-03-14 09:00.`}) });
     if(r.subs.length>LIM.subtasks) p.push({level:"error",text:`“${t}” has more than ${LIM.subtasks} checklist items.`});
     const ty=(r.f.RecurrenceType||"NONE").toUpperCase();
