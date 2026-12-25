@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=0.5, maximum-scale=5, user-scalable=yes, viewport-fit=cover">
+<title>KeepNotes</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src data: blob:; font-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<link rel="stylesheet" href="style.css?v=70">
+<script src="theme.js?v=70"></script>
+</head>
+<body>
+
+<div id="app" class="hidden">
+  <main id="main">
+    <div id="sectionBar">
+      <div id="nbWrap">
+        <button id="nbBtn" title="Switch notebook"><span class="dot" id="nbDot"></span><span id="nbName">Notebook</span><span class="caret">▾</span></button>
+        <div id="nbMenu" class="hidden">
+          <ul id="notebookList"></ul>
+          <button id="addNotebook" title="New notebook">＋ New notebook</button>
+          <div class="muted foot">Runs in your browser · nothing is uploaded</div>
+        </div>
+      </div>
+      <div id="tabsWrap"><div id="sectionTabs"></div><button id="addSection" title="New group">＋</button></div>
+      <span class="grow"></span>
+      <input id="search" type="search" placeholder="Search…  (#tag)">
+      <button id="searchBtn" class="mobile-only" title="Search">🔍</button>
+      <button id="themeBtn" title="Change theme">🎨</button>
+      <button id="importBtn" title="Open a .keepnote file">📂</button>
+      <button id="pagesBtn" class="mobile-only" title="Pages">📄</button>
+    </div>
+
+    <div id="toolbar">
+<div class="ribbon" id="rHome"><div class="grp"><div class="items"><button id="btnPaste" title="📋 Paste">📋 Paste</button><button id="btnCut" title="✂ Cut">✂ Cut</button><button id="btnCopy" title="⧉ Copy">⧉ Copy</button><button id="btnPainter" title="Format painter">🖌 Painter</button></div><span class="cap">Clipboard</span></div><div class="grp"><div class="items"><select id="fontName" title="Font"><option value="" disabled selected>Font</option><option value="Arial">Arial</option><option value="Calibri">Calibri</option><option value="Georgia">Georgia</option><option value="Times New Roman">Times New Roman</option><option value="Verdana">Verdana</option><option value="Trebuchet MS">Trebuchet MS</option><option value="Courier New">Courier New</option><option value="sans-serif">sans-serif</option><option value="serif">serif</option><option value="monospace">monospace</option></select><select id="fontSize" title="Font size"><option value="" disabled selected>Size</option><option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="14">14</option><option value="16">16</option><option value="18">18</option><option value="20">20</option><option value="24">24</option><option value="28">28</option><option value="36">36</option><option value="48">48</option></select><button data-cmd="bold" title="Bold (Ctrl+B)"><b>B</b></button><button data-cmd="italic" title="Italic (Ctrl+I)"><i>I</i></button><button data-cmd="underline" title="Underline (Ctrl+U)"><u>U</u></button><button data-cmd="strikeThrough" title="Strikethrough"><s>S</s></button><button data-cmd="subscript" title="Subscript">x₂</button><button data-cmd="superscript" title="Superscript">x²</button><label class="color" title="Text color">A<input type="color" id="fgColor" value="#c0392b"></label><button id="btnHighlight" title="Highlight">🖍</button><button data-cmd="insertUnorderedList" title="Bullets">• List</button><button data-cmd="insertOrderedList" title="Numbering">1. List</button><button data-cmd="outdent" title="Decrease indent">« Indent</button><button data-cmd="indent" title="Increase indent">Indent »</button><button data-cmd="justifyLeft" title="Align left">⇤ Left</button><button data-cmd="justifyCenter" title="Centre">↔ Centre</button><button data-cmd="justifyRight" title="Align right">Right ⇥</button><select id="lineSpace" title="Line spacing"><option value="" disabled selected>Spacing</option><option value="1.0">1.0</option><option value="1.15">1.15</option><option value="1.5">1.5</option><option value="2.0">2.0</option><option value="2.5">2.5</option><option value="3.0">3.0</option></select><button data-cmd="removeFormat" title="Clear formatting">✗ Format</button></div><span class="cap">Basic text</span></div><div class="grp"><div class="items"><select id="blockFmt" title="Style">
+        <option value="p">Normal</option><option value="h1">Heading 1</option>
+        <option value="h2">Heading 2</option><option value="h3">Heading 3</option><option value="pre">Code</option>
+      </select></div><span class="cap">Styles</span></div><div class="grp"><div class="items"><button id="btnTodo" title="To Do (Ctrl+1)">☑ To Do</button><button id="btnStar" title="Important (Ctrl+2)">⭐ Important</button><button id="btnAsk" title="Question (Ctrl+3)">❓ Question</button><select id="tagMenu" title="Tag this page"><option value="">🏷 Tag…</option>
+        <option>To Do</option><option>Important</option><option>Question</option><option>Idea</option><option>Remember</option><option value="__custom">Custom…</option></select></div><span class="cap">Tags</span></div><div class="grp"><div class="items"><button id="toolText" class="tool active" title="Text tool">⌶ Text</button><button id="toolPen" class="tool" title="Pen">✎ Pen</button><button id="toolEraser" class="tool" title="Eraser">⌫ Eraser</button><input type="color" id="penColor" value="#1a1a1a" title="Pen color"><select id="penSize" title="Pen size"><option value="2">Thin</option><option value="4" selected>Medium</option><option value="8">Thick</option></select></div><span class="cap">Draw</span></div></div>
+<div class="ribbon" id="rInsert"><div class="grp"><div class="items"><button id="btnSpace" title="Insert space">↕ Space</button></div><span class="cap">Insert</span></div><div class="grp"><div class="items"><button id="btnTable" title="Insert table">▦</button></div><span class="cap">Tables</span></div><div class="grp"><div class="items"><button id="btnPrintout" title="File printout (pictures and text files)">🖨 Printout</button><input type="file" id="printFile" accept="image/*,.txt,.md,.csv" class="hidden"><button id="btnFile" title="Attach a file">📎 File</button><input type="file" id="anyFile" class="hidden"><button id="btnSheet" title="Spreadsheet from a CSV file">📊 Spreadsheet</button><input type="file" id="sheetFile" accept=".csv,.tsv,text/csv" class="hidden"></div><span class="cap">Files</span></div><div class="grp"><div class="items"><button id="btnClip" title="Screen clipping">✂🖥 Screen clip</button><button id="btnImage" title="Insert image">🖼</button><input type="file" id="imgFile" accept="image/*" class="hidden"></div><span class="cap">Images</span></div><div class="grp"><div class="items"><button id="btnLink" title="🔗 Link">🔗 Link</button></div><span class="cap">Links</span></div><div class="grp"><div class="items"><button id="btnRecord" title="Record audio">🎤 Audio</button><button id="btnVideo" title="Record video">🎥 Video</button><button id="btnAudio" title="Insert an audio file">🎵 Audio</button><input type="file" id="audioFile" accept="audio/*" class="hidden"></div><span class="cap">Recording</span></div><div class="grp"><div class="items"><button id="btnDate" title="📅 Date">📅 Date</button><button id="btnTime" title="🕒 Time">🕒 Time</button><button id="btnDateTime" title="🗓 Date & time">🗓 Date & time</button></div><span class="cap">Time stamp</span></div></div>
+<span id="saveState" class="muted"></span>
+</div>
+
+    <div id="editorWrap">
+      <div id="pageArea">
+        <input id="pageTitle" placeholder="Page title" disabled>
+        <div id="tagBar"></div>
+        <div id="canvasScroll">
+          <div id="canvas"><svg id="ink"></svg></div>
+          <div id="empty">Start typing, or tap here, to take notes.</div>
+        </div>
+      </div>
+      <aside id="pageList">
+        <button id="addPage" class="primary">＋ Add page</button>
+        <ul id="pages"></ul>
+      </aside>
+    </div>
+  </main>
+
+  <div id="results" class="hidden"></div>
+  <div id="backdrop" class="hidden"></div>
+</div>
+
+<div id="modal" class="hidden"><form id="modalForm" autocomplete="off">
+  <h3 id="mTitle"></h3><p id="mText" class="muted"></p><div id="mFields"></div><div id="mErr" class="err"></div><div id="mBtns"></div>
+</form></div>
+
+<input type="file" id="importFile" accept=".keepnote,application/json,text/plain" class="hidden">
+<script src="store.js?v=70"></script>
+<script src="app.js?v=70"></script>
+</body>
+</html>
