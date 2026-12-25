@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HYVS Studios</title>
+<style>
+  :root { --bg:#f4eefa; --card:#ffffff; --txt:#241a30; --muted:#6d6079; --accent:#7719aa; --line:#e3d7ee; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#17111e; --card:#231a2e; --txt:#f1eaf8; --muted:#a898b8; --accent:#c28bf0; --line:#3a2d4a; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:center;
+         padding:32px 20px; background:var(--bg); color:var(--txt);
+         font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  h1 { margin:0 0 6px; font-size:clamp(28px,6vw,40px); letter-spacing:-.5px; }
+  p.sub { margin:0 0 32px; color:var(--muted); }
+  .apps { display:grid; gap:18px; width:100%; max-width:640px; grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); }
+  a.app { display:block; padding:24px; border-radius:18px; background:var(--card); border:1px solid var(--line);
+          color:inherit; text-decoration:none; box-shadow:0 4px 18px rgba(60,20,90,.08); transition:transform .15s, box-shadow .15s; }
+  a.app:hover, a.app:focus-visible { transform:translateY(-3px); box-shadow:0 8px 26px rgba(60,20,90,.16); outline:2px solid var(--accent); outline-offset:2px; }
+  .ico { font-size:38px; line-height:1; margin-bottom:12px; }
+  .name { font-size:20px; font-weight:700; margin-bottom:4px; }
+  .desc { color:var(--muted); font-size:14px; line-height:1.4; }
+  .go { margin-top:14px; color:var(--accent); font-weight:600; font-size:14px; }
+  footer { margin-top:36px; color:var(--muted); font-size:13px; }
+</style>
+</head>
+<body>
+  <h1>HYVS Studios</h1>
+  <p class="sub">Pick an app</p>
+  <main class="apps">
+    <a class="app" href="mytodo/">
+      <div class="ico">✅</div>
+      <div class="name">My To-Do</div>
+      <div class="desc">Your tasks and to-do lists.</div>
+      <div class="go">Open →</div>
+    </a>
+    <a class="app" href="keepnotes/">
+      <div class="ico">📓</div>
+      <div class="name">KeepNotes</div>
+      <div class="desc">Notebooks, groups and pages that work offline and save to a .keepnote file.</div>
+      <div class="go">Open →</div>
+    </a>
+  </main>
+  <footer>Everything runs in your browser.</footer>
+</body>
+</html>
