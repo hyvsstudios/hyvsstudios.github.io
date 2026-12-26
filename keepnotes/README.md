@@ -100,3 +100,6 @@ Autosave by default: the first time you edit a notebook that is not saved to a f
 - **Zoom below 100% (Android):** − now goes down to 50% in 10% steps (the page is laid out wider and shown smaller); + steps back up, and the percent button returns to 100%. Pinch-zoom still works above that.
 - **Read-only bar and bottom status text** now fit narrow screens (they wrap instead of being cut off).
 - **GROUPS rail** on the left, like PAGES on the right: opens a list of all groups with ⋯ menus and "＋ New group".
+- **Right-click in a table** shows the table actions (cut/copy/paste, insert and delete rows and columns, select row/column/table, no fill, header row, borders, properties). Read-only mode keeps the browser's own menu.
+- **GROUPS tab moved to the right**, above PAGES in a teal colour; both start where the page starts.
+- GROUPS / PAGES tabs are smaller and more compact.

@@ -759,3 +759,28 @@ body.printing #printRoot { display:block; position:fixed; left:-10000px; top:0; 
 #groupList .gadd:hover:not(:disabled) { background:var(--tint); }
 /* v70: the status text at the bottom wraps instead of being cut off */
 #autoFoot { max-width:min(70vw,360px); white-space:normal; text-overflow:clip; line-height:1.25; border-radius:14px; }
+
+/* v70: GROUPS above PAGES on the right, both starting where the page starts */
+#pageCol #tabsWrap { padding-left:0; padding-right:0; }
+#railStack { position:absolute; right:0; top:44px; z-index:40; display:flex; flex-direction:column; align-items:flex-end; gap:6px; width:28px; }
+#pageCol #railStack #pageRail, #pageCol #railStack #groupRail { position:static; width:28px; }
+#pageCol #groupRail { left:auto; top:auto; }
+#groupRail button { border-radius:11px 0 0 11px; background:#0f8c8c; }
+#groupList { left:auto; }
+#ctxMenu .ic { display:inline-block; width:1.4em; text-align:center; }
+/* v70: smaller, more compact GROUPS / PAGES tabs */
+#pageCol #railStack { width:22px; gap:4px; }
+#pageCol #railStack #pageRail, #pageCol #railStack #groupRail { width:22px; }
+#pageCol #railStack #pageRail button, #pageCol #railStack #pageRail button:hover,
+#pageCol #railStack #groupRail button, #pageCol #railStack #groupRail button:hover { width:22px; gap:3px; padding:5px 0 7px; border-radius:8px 0 0 8px; }
+#pageCol #railStack .lbl { gap:1px; font-size:10px; line-height:1; letter-spacing:0; }
+#pageCol #railStack #pageRail .bars { font-size:12px; line-height:10px; }
+#pageCol #railStack #groupRail .bars { font-size:11px; line-height:10px; }
+/* v70: GROUPS / PAGES tabs, a little larger than the compact size */
+#pageCol #railStack { width:25px; gap:5px; }
+#pageCol #railStack #pageRail, #pageCol #railStack #groupRail { width:25px; }
+#pageCol #railStack #pageRail button, #pageCol #railStack #pageRail button:hover,
+#pageCol #railStack #groupRail button, #pageCol #railStack #groupRail button:hover { width:25px; gap:4px; padding:6px 0 9px; border-radius:9px 0 0 9px; }
+#pageCol #railStack .lbl { gap:2px; font-size:12px; }
+#pageCol #railStack #pageRail .bars { font-size:14px; line-height:12px; }
+#pageCol #railStack #groupRail .bars { font-size:13px; line-height:12px; }

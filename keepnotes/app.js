@@ -1431,6 +1431,33 @@ function closeTableMenu() { tableBar.classList.add('hidden'); $('#btnTableOpts')
 canvas.addEventListener('pointerdown', () => (pressing = true), true);
 for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, () => { pressing = false; setTimeout(updateTableBar, 0); }, true);
 document.addEventListener('selectionchange', updateTableBar);
+// ---------- right-click inside a table: the table actions ----------
+function tableMenu(x, y, cell) {
+  const it = (icon, label, fn, off) => el('button', { type: 'button', role: 'menuitem', ...(off ? { disabled: true } : {}), onclick: () => { closeCtx(); fn(); } },
+    el('span', { class: 'ic', text: icon }), el('span', { class: 'lb', text: label }));
+  const act = (fn) => () => { if (!cell.isConnected) return; curCell = cell; fn(cell); changed(); updateTableBar(); };
+  const sep = () => el('div', { class: 'sep' });
+  ctxMenu.replaceChildren(
+    it('✂', 'Cut', () => $('#btnCut').onclick()), it('⧉', 'Copy', () => $('#btnCopy').onclick()), it('📋', 'Paste', () => $('#btnPaste').onclick()),
+    sep(), it('↑', 'Insert Row Above', act((c) => insRows(c, false))), it('↓', 'Insert Row Below', act((c) => insRows(c, true))),
+    it('←', 'Insert Column Left', act((c) => insCols(c, false))), it('→', 'Insert Column Right', act((c) => insCols(c, true))),
+    sep(), it('✕', 'Delete Row', act(delRows)), it('✕', 'Delete Column', act(delCols)), it('🗑', 'Delete Table', act(delTable)),
+    sep(), it('▤', 'Select Row', act((c) => selectBlock(c, 'row'))), it('▥', 'Select Column', act((c) => selectBlock(c, 'col'))), it('▦', 'Select Table', act((c) => selectBlock(c, 'all'))),
+    sep(), it('▢', 'No Fill (transparent)', act((c) => (rangeOf(c) ? rangeCells(c) : cellsOf(c, 'table')).forEach((q) => (q.style.backgroundColor = 'transparent')))),
+    it('▭', 'Header Row On / Off', act(toggleHeader)), it('▦', 'Borders On / Off', act(toggleBorders)),
+    sep(), it('⚙', 'Table Properties…', act((c) => openTableProps(c))));
+  ctxMenu.classList.remove('hidden');
+  ctxMenu.style.left = Math.max(4, Math.min(x, innerWidth - ctxMenu.offsetWidth - 4)) + 'px'; ctxMenu.style.top = Math.max(4, Math.min(y, innerHeight - ctxMenu.offsetHeight - 4)) + 'px';
+}
+canvas.addEventListener('contextmenu', (e) => {
+  const cell = e.target instanceof Element && e.target.closest('td,th'), body = cell && cell.closest('.body');
+  if (!cell || !body || !canvas.contains(body) || RO()) return;   // read-only: the browser's own menu (copy)
+  e.preventDefault();
+  const picked = rangeOf(cell) && rangeCells(cell).includes(cell);   // right-click inside a selected block keeps that block
+  if (!picked) { clearRange(); putCaret(cell); }
+  curCell = cell; updateTableBar();
+  tableMenu(e.clientX, e.clientY, cell);
+});
 // ---------- files, audio and recording (stored inside the page, so they lock and export with it) ----------
 const MAX_FILE = 30 * 1024 * 1024;
 const WARN_SIZE = 300 * 1024 * 1024, MAX_BACKUP = 500 * 1024 * 1024, warned = new Set();
@@ -3164,13 +3191,17 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') showPages(
 window.addEventListener('resize', () => { if (pageRail.classList.contains('open')) showPages(true); });
 drawRail();
 
-// ---------- GROUPS rail (on the left, like PAGES on the right) ----------
+// ---------- GROUPS rail (on the right, above PAGES) ----------
 const groupRail = el('nav', { id: 'groupRail' });
 groupRail.setAttribute('aria-label', 'Groups');
 const groupList = el('aside', { id: 'groupList', role: 'menu' });
 const groupRailBtn = el('button', { type: 'button', title: 'Show all groups', 'aria-expanded': 'false', onclick: () => showGroups(!groupRail.classList.contains('open')) },
   el('span', { class: 'bars', text: '📁' }), el('span', { class: 'lbl' }, ...[...'GROUPS'].map((c) => el('span', { text: c }))));
-groupRail.append(groupRailBtn); $('#pageCol').append(groupRail); document.body.append(groupList);
+groupRail.append(groupRailBtn); document.body.append(groupList);
+// GROUPS sits above PAGES on the right, both starting where the page starts (just under the group tabs)
+const railStack = el('div', { id: 'railStack' }); $('#pageCol').append(railStack); railStack.append(groupRail, pageRail);
+const fitRails = () => { const t = $('#tabsWrap'); railStack.style.top = t.offsetTop + t.offsetHeight + 'px'; };
+new ResizeObserver(fitRails).observe($('#tabsWrap')); window.addEventListener('resize', fitRails); fitRails();
 function drawGroupList() {
   const mine = S.tree.sections.filter((s) => s.notebook_id === S.nb);
   groupList.replaceChildren(
@@ -3185,7 +3216,7 @@ function drawGroupList() {
 function showGroups(on) {
   if (on) {
     drawGroupList(); const r = groupRail.getBoundingClientRect();
-    groupList.style.top = r.top + 'px'; groupList.style.left = r.right + 4 + 'px'; groupList.style.maxHeight = innerHeight - r.top - 8 + 'px';
+    groupList.style.top = r.top + 'px'; groupList.style.right = innerWidth - r.left + 4 + 'px'; groupList.style.maxHeight = innerHeight - r.top - 8 + 'px';
   }
   groupList.classList.toggle('open', on); groupRail.classList.toggle('open', on); groupRailBtn.setAttribute('aria-expanded', String(on));
   if (on) groupList.querySelector('.grow.on')?.scrollIntoView({ block: 'nearest' });
