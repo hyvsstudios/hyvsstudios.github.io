@@ -90,9 +90,10 @@ const lockIcon = (it) => (it && it.locked ? (it.open ? '🔓 ' : '🔒 ') : '');
 // ---------- read-only mode: stops accidental edits until it is switched off ----------
 function RO() { return document.body.classList.contains('readonly'); }
 let roToastAt = 0;
+let pzk = 1;   // page zoom (0.5 to 1): only the page is drawn smaller; pointer positions are divided by it
 function roNote() {
   if (Date.now() - roToastAt < 3000) return; roToastAt = Date.now();
-  toast('📖 Read only is on. Turn it off (the switch in the header) to edit.');
+  showRoBanner();   // the same bar, with its "Turn off to edit" button, for a moment
 }
 function toast(text, action) {   // action = { label, run }: a button on the toast (for example Undo)
   document.querySelectorAll('.kn-toast').forEach((x) => x.remove());
@@ -864,7 +865,7 @@ document.addEventListener('keydown', (e) => {
 $('#canvasScroll').addEventListener('click', (e) => {
   if (S.page || S.tool !== 'text') return;
   const r = $('#canvas').getBoundingClientRect();
-  startTyping({ x: Math.max(0, Math.round(e.clientX - r.left)), y: Math.max(0, Math.round(e.clientY - r.top)) });
+  startTyping({ x: Math.max(0, Math.round((e.clientX - r.left) / pzk)), y: Math.max(0, Math.round((e.clientY - r.top) / pzk)) });
 });
 
 // ---------- page open / close ----------
@@ -914,6 +915,17 @@ function fitBox(box) {
   const over = body.scrollWidth - body.clientWidth;
   if (over > 0) box.style.width = box.offsetWidth + over + 'px';
 }
+function setPageZoom(k) {
+  pzk = k;
+  canvas.style.transformOrigin = '0 0'; canvas.style.transform = k < 1 ? 'scale(' + k + ')' : '';
+  canvas.style.width = k < 1 ? 'calc(100% / ' + k + ')' : '';   // the page lays out wider, so more fits on screen
+  trimZoomSpace(); setTimeout(() => window.dispatchEvent(new Event('resize')), 0);
+}
+function trimZoomSpace() {   // a scaled element keeps its full layout size: take the empty strip back
+  canvas.style.marginRight = pzk < 1 ? -canvas.offsetWidth * (1 - pzk) + 'px' : '';
+  canvas.style.marginBottom = pzk < 1 ? -canvas.offsetHeight * (1 - pzk) + 'px' : '';
+}
+new ResizeObserver(() => { if (pzk < 1) trimZoomSpace(); }).observe(canvas);
 function fitCanvas() {
   let h = 0, w = 0;
   canvas.querySelectorAll('.box').forEach((b) => { h = Math.max(h, b.offsetTop + b.offsetHeight); w = Math.max(w, b.offsetLeft + b.offsetWidth); });
@@ -943,7 +955,7 @@ function dragBehavior(handle, box) {
     if (e.target.tagName === 'SPAN' && e.target.textContent === '✕') return;
     e.preventDefault(); handle.setPointerCapture(e.pointerId);
     const sx = e.clientX, sy = e.clientY, ox = box.offsetLeft, oy = box.offsetTop;
-    const mv = (m) => { box.style.left = Math.max(0, ox + m.clientX - sx) + 'px'; box.style.top = Math.max(0, oy + m.clientY - sy) + 'px'; };
+    const mv = (m) => { box.style.left = Math.max(0, ox + (m.clientX - sx) / pzk) + 'px'; box.style.top = Math.max(0, oy + (m.clientY - sy) / pzk) + 'px'; };
     const up = () => { handle.removeEventListener('pointermove', mv); handle.removeEventListener('pointerup', up); fitCanvas(); changed(); };
     handle.addEventListener('pointermove', mv); handle.addEventListener('pointerup', up);
   });
@@ -953,7 +965,7 @@ function resizeBehavior(handle, box) {
     if (RO()) return;
     e.preventDefault(); handle.setPointerCapture(e.pointerId);
     const sx = e.clientX, ow = box.offsetWidth;
-    const mv = (m) => { box.style.width = Math.max(80, ow + m.clientX - sx) + 'px'; };
+    const mv = (m) => { box.style.width = Math.max(80, ow + (m.clientX - sx) / pzk) + 'px'; };
     const up = () => { handle.removeEventListener('pointermove', mv); handle.removeEventListener('pointerup', up); fitCanvas(); changed(); };
     handle.addEventListener('pointermove', mv); handle.addEventListener('pointerup', up);
   });
@@ -964,7 +976,7 @@ canvas.addEventListener('pointerdown', (e) => {
   if (S.tool !== 'text' || !S.data || (e.target !== canvas && e.target !== ink)) return;
   if (RO()) return roNote();
   const r = canvas.getBoundingClientRect();
-  const b = { id: uid(), x: Math.round(e.clientX - r.left), y: Math.round(e.clientY - r.top), w: 320, html: '' };
+  const b = { id: uid(), x: Math.round((e.clientX - r.left) / pzk), y: Math.round((e.clientY - r.top) / pzk), w: 320, html: '' };
   const box = buildBox(b); e.preventDefault(); box.querySelector('.body').focus();
 });
 
@@ -1035,7 +1047,7 @@ function strokeEl(s) {
 }
 function renderInk() { ink.replaceChildren(); S.data.content.strokes.forEach((s) => ink.append(strokeEl(s))); }
 let cur = null;
-const pt = (e) => { const r = canvas.getBoundingClientRect(); return [Math.round(e.clientX - r.left), Math.round(e.clientY - r.top)]; };
+const pt = (e) => { const r = canvas.getBoundingClientRect(); return [Math.round((e.clientX - r.left) / pzk), Math.round((e.clientY - r.top) / pzk)]; };
 ink.addEventListener('pointerdown', (e) => {
   if (!S.data || RO()) return;
   e.preventDefault(); ink.setPointerCapture(e.pointerId);
@@ -1252,10 +1264,10 @@ canvas.addEventListener('mousedown', (e) => {
   e.preventDefault(); e.stopPropagation();
   const t = h.cell.closest('table');
   if (h.kind === 'col') { const cg = ensureCols(t), col = cg.children[h.cell.cellIndex]; t.classList.remove('full'); rz = { kind: 'col', t, col, x: e.clientX, size: parseFloat(col.style.width) || h.cell.offsetWidth }; }
-  else { const row = h.cell.parentElement; rz = { kind: 'row', t, row, y: e.clientY, size: row.getBoundingClientRect().height }; }
+  else { const row = h.cell.parentElement; rz = { kind: 'row', t, row, y: e.clientY, size: row.getBoundingClientRect().height / pzk }; }
   const move = (ev) => {
-    if (rz.kind === 'col') { rz.col.style.width = Math.max(30, Math.round(rz.size + ev.clientX - rz.x)) + 'px'; syncTableWidth(rz.t); }
-    else rz.row.style.height = Math.max(22, Math.round(rz.size + ev.clientY - rz.y)) + 'px';
+    if (rz.kind === 'col') { rz.col.style.width = Math.max(30, Math.round(rz.size + (ev.clientX - rz.x) / pzk)) + 'px'; syncTableWidth(rz.t); }
+    else rz.row.style.height = Math.max(22, Math.round(rz.size + (ev.clientY - rz.y) / pzk)) + 'px';
     updateTableBar();
   };
   const up = () => { document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up); rz = null; changed(); };
@@ -1588,7 +1600,7 @@ $('#btnSpace').onclick = () => { spacing = !spacing; $('#btnSpace').classList.to
 canvas.addEventListener('pointerdown', (e) => {
   if (!spacing || !S.data) return;
   e.stopImmediatePropagation(); e.preventDefault();
-  const y = e.clientY - canvas.getBoundingClientRect().top, gap = 120;
+  const y = (e.clientY - canvas.getBoundingClientRect().top) / pzk, gap = 120;
   canvas.querySelectorAll('.box').forEach((b) => { if (b.offsetTop + b.offsetHeight > y) b.style.top = b.offsetTop + gap + 'px'; });
   S.data.content.strokes.forEach((s) => { if (s.pts.some((p) => p[1] > y)) s.pts.forEach((p) => (p[1] += gap)); });
   spacing = false; $('#btnSpace').classList.remove('armed'); renderInk(); changed();
@@ -2147,7 +2159,7 @@ $('#importFile').onchange = async (e) => {
   if (!(await ensurePage())) return alert('Open a page first.');
   const cr = canvas.getBoundingClientRect(), over = e.target.closest?.('#canvasScroll');
   for (const [i, f] of files.entries()) {
-    const pos = over ? { x: Math.max(0, Math.round(e.clientX - cr.left - 20 + i * 28)), y: Math.max(0, Math.round(e.clientY - cr.top - 20 + i * 28)) } : null;
+    const pos = over ? { x: Math.max(0, Math.round((e.clientX - cr.left) / pzk - 20 + i * 28)), y: Math.max(0, Math.round((e.clientY - cr.top) / pzk - 20 + i * 28)) } : null;
     if (f.type.startsWith('image/')) await insertImage(f, { standalone: true, pos });
     else await insertAttachment(f, f.name, f.type.startsWith('audio/') ? true : f.type.startsWith('video/') ? 'video' : false, pos);
   }
@@ -2829,6 +2841,12 @@ lockAll.onclick = () => lockEverything('🔒 Everything is locked.');
 setInterval(updateLockAll, 1000);
 const roBanner = el('div', { id: 'roBanner', class: 'hidden' }, el('span', { text: '📖 Read only. Nothing can be changed.' }), el('button', { type: 'button', text: 'Turn off to edit', onclick: () => { applyRO(false); settingsChanged(); } }));
 document.body.append(roBanner);
+let roBannerT = 0;
+function showRoBanner() {   // shown briefly, then it gets out of the way
+  if (!RO()) return; roBanner.classList.remove('hidden'); clearTimeout(roBannerT);
+  roBannerT = setTimeout(() => roBanner.classList.add('hidden'), 4000);
+}
+roBanner.addEventListener('pointerdown', () => clearTimeout(roBannerT));   // touching it keeps it until you choose
 function applyRO(on) {
   if (on) flush().catch(() => {});
   document.body.classList.toggle('readonly', on);
@@ -2836,7 +2854,7 @@ function applyRO(on) {
   canvas.querySelectorAll('.body').forEach((b) => b.setAttribute('contenteditable', on ? 'false' : 'true'));
   $('#pageTitle').readOnly = on;
   if (on) { try { setTool('text'); hideSizer(); clearRange(); } catch { } document.activeElement?.blur?.(); getSelection()?.removeAllRanges(); }
-  roBtn.classList.toggle('on', on); roBanner.classList.toggle('hidden', !on);
+  roBtn.classList.toggle('on', on); on ? showRoBanner() : (clearTimeout(roBannerT), roBanner.classList.add('hidden'));
   roBtn.title = on ? 'Read only is ON. Click to allow editing' : 'Turn on read only (prevents accidental edits)'; roBtn.setAttribute('aria-checked', on);
 }
 roBtn.onclick = () => { applyRO(!RO()); settingsChanged(); };
@@ -2849,22 +2867,16 @@ try { applyRO(localStorage.getItem('kn-readonly') === '1'); } catch { applyRO(fa
   const app = window.AndroidBridge;
   if (app && app.zoomIn) {
     const pct = el('button', { type: 'button', id: 'zoomPct', title: 'Back to 100%', text: '100%' });
-    // The phone's own zoom stops at 100% (the page is exactly as wide as the screen). To see more than that, the page is
-    // laid out wider than the screen (a wider "viewport"), which the phone then shows scaled down.
-    const vp = document.querySelector('meta[name=viewport]'), VP100 = vp.content;
-    let kz = 1, shown = 1;   // kz: how far the page is zoomed out (0.5 to 1); shown: what the phone reports
-    const setOut = (v) => {
-      kz = Math.min(1, Math.max(0.5, Math.round(v * 10) / 10));
-      vp.content = kz >= 1 ? VP100 : 'width=' + Math.round(screen.width / kz) + ', initial-scale=' + kz + ', minimum-scale=' + kz + ', maximum-scale=5, user-scalable=yes, viewport-fit=cover';
-      shown = kz; pct.textContent = Math.round(kz * 100) + '%';   // the phone confirms the real scale a moment later
-    };
+    // Below 100% only the page (the canvas) is drawn smaller; the header, ribbon, tabs and these buttons keep their size.
+    let shown = 1;   // the phone's own pinch zoom (100% and up)
+    const label = () => { pct.textContent = Math.round(pzk * shown * 100) + '%'; };
+    const setOut = (v) => { setPageZoom(Math.min(1, Math.max(0.5, Math.round(v * 10) / 10))); shown = pzk < 1 ? 1 : shown; label(); };
     const ctl = el('div', { id: 'zoomCtl' },
-      el('button', { type: 'button', title: 'Zoom out', 'aria-label': 'Zoom out', text: '−', onclick: () => { if (shown > kz * 1.03) app.zoomOut(); else setOut(kz - 0.1); } }), pct,
-      el('button', { type: 'button', title: 'Zoom in', 'aria-label': 'Zoom in', text: '+', onclick: () => { if (kz < 1 && shown <= kz * 1.03) setOut(kz + 0.1); else app.zoomIn(); } }));
-    pct.onclick = () => { setOut(1); setTimeout(() => app.zoomReset(), 350); };
+      el('button', { type: 'button', title: 'Zoom out', 'aria-label': 'Zoom out', text: '−', onclick: () => { if (shown > 1.03) app.zoomOut(); else setOut(pzk - 0.1); } }), pct,
+      el('button', { type: 'button', title: 'Zoom in', 'aria-label': 'Zoom in', text: '+', onclick: () => { if (pzk < 1) setOut(pzk + 0.1); else app.zoomIn(); } }));
+    pct.onclick = () => { setOut(1); app.zoomReset(); };
     document.body.append(ctl);
-    window.keepnoteZoomOut = setOut;
-    window.keepnoteZoom = (scale, base) => { shown = scale / (base || 1); pct.textContent = Math.round(shown * 100) + '%'; };
+    window.keepnoteZoom = (scale, base) => { shown = scale / (base || 1); label(); };
   }
 }
 
@@ -3007,11 +3019,11 @@ function hideSizer() { sized = null; sizer.classList.add('hidden'); }
 sizer.firstChild.addEventListener('pointerdown', (e) => {
   if (!sized) return;
   e.preventDefault(); e.stopPropagation();
-  const img = sized, box = img.closest('.box'), knob = e.currentTarget, x = e.clientX, start = img.getBoundingClientRect().width;
+  const img = sized, box = img.closest('.box'), knob = e.currentTarget, x = e.clientX, start = img.getBoundingClientRect().width / pzk;
   const from = [img.style.width, box.style.width], boxStart = box.offsetWidth, spare = boxStart - img.closest('.body').clientWidth + 12;
   knob.setPointerCapture(e.pointerId);
   const move = (ev) => {
-    const w = Math.max(30, Math.min(4000, Math.round(start + ev.clientX - x)));
+    const w = Math.max(30, Math.min(4000, Math.round(start + (ev.clientX - x) / pzk)));
     img.removeAttribute('width'); img.removeAttribute('height'); img.style.height = '';
     box.style.width = Math.max(boxStart, w + spare) + 'px';   // the box grows with the picture
     img.style.width = w + 'px'; placeSizer();
@@ -3059,13 +3071,13 @@ function placeObject(item, wide, pos) {
 }
 canvas.addEventListener('pointerdown', (e) => {   // remember a click on empty page space (there is no text cursor there yet)
   const cr = canvas.getBoundingClientRect();
-  S.lastClick = e.target === canvas || e.target === ink ? { x: Math.max(0, Math.round(e.clientX - cr.left)), y: Math.max(0, Math.round(e.clientY - cr.top)), page: S.page } : null;
+  S.lastClick = e.target === canvas || e.target === ink ? { x: Math.max(0, Math.round((e.clientX - cr.left) / pzk)), y: Math.max(0, Math.round((e.clientY - cr.top) / pzk)), page: S.page } : null;
 }, true);
 const OBJ = '.body img, .body .kn-att';
 const objOf = (t) => { const o = t.closest?.(OBJ); return o && canvas.contains(o) ? o : null; };
 function freeSpot() {   // top-left of what you can see, nudged so new objects don't land exactly on top of each other
   const sc = $('#canvasScroll').getBoundingClientRect(), cr = canvas.getBoundingClientRect(), boxes = [...canvas.querySelectorAll('.box')];
-  let x = Math.max(0, Math.round(sc.left - cr.left)) + 40, y = Math.max(0, Math.round(sc.top - cr.top)) + 40;
+  let x = Math.max(0, Math.round((sc.left - cr.left) / pzk)) + 40, y = Math.max(0, Math.round((sc.top - cr.top) / pzk)) + 40;
   for (let i = 0; i < 40 && boxes.some((b) => Math.abs(b.offsetLeft - x) < 24 && Math.abs(b.offsetTop - y) < 24); i++) { x += 28; y += 28; }
   return { x, y };
 }
@@ -3097,10 +3109,10 @@ function dropObject(obj, x, y, sx, sy, grab, wide) {
     const dstBox = body.closest('.box');
     step.dst = { box: dstBox, parent: obj.parentNode, next: obj.nextSibling }; step.srcRemoved = dstBox !== src.box && dropEmptied(src.box);
   } else if (nothingElse(srcBody, obj)) {   // it already is a free object: just move its box
-    step.repo = { left: Math.max(0, src.left + x - sx), top: Math.max(0, src.top + y - sy) };
+    step.repo = { left: Math.max(0, src.left + (x - sx) / pzk), top: Math.max(0, src.top + (y - sy) / pzk) };
     src.box.style.left = step.repo.left + 'px'; src.box.style.top = step.repo.top + 'px';
   } else {   // out of the text onto the page: becomes a free object
-    const nb = buildBox({ id: uid(), x: Math.max(0, Math.round(x - cr.left - grab[0] - 8)), y: Math.max(0, Math.round(y - cr.top - grab[1] - 4)), w: wide, html: '' });
+    const nb = buildBox({ id: uid(), x: Math.max(0, Math.round((x - cr.left - grab[0] - 8) / pzk)), y: Math.max(0, Math.round((y - cr.top - grab[1] - 4) / pzk)), w: wide, html: '' });
     const nbody = nb.querySelector('.body'); nbody.append(obj, el('div', {}, el('br')));
     step.created = true; step.dst = { box: nb, parent: nbody, next: obj.nextSibling }; step.srcRemoved = dropEmptied(src.box);
   }

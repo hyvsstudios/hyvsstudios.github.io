@@ -97,9 +97,10 @@ Autosave by default: the first time you edit a notebook that is not saved to a f
 - **Many groups:** when the group tabs do not fit the screen they fold into one button on the left showing the open group's name (📁 ▾). Tap it for the list of all groups; ⋯ next to it opens that group's menu.
 - **Autosave permission:** before Chrome's own "Save changes to …?" question, KeepNotes now shows a clear message that the notebook will be autosaved to that file and that the browser will ask once.
 - **Autosave icon:** the ribbon cloud now stays animated for about a second while saving, so quick saves are visible too.
-- **Zoom below 100% (Android):** − now goes down to 50% in 10% steps (the page is laid out wider and shown smaller); + steps back up, and the percent button returns to 100%. Pinch-zoom still works above that.
+- **Zoom below 100% (Android):** − goes down to 50% in 10% steps and + steps back up; the percent button returns to 100%. Only the page is drawn smaller (it lays out wider, so more fits); the header, ribbon, tabs and the zoom buttons keep their size. Pinch-zoom still works above 100%.
 - **Read-only bar and bottom status text** now fit narrow screens (they wrap instead of being cut off).
 - **GROUPS rail** on the left, like PAGES on the right: opens a list of all groups with ⋯ menus and "＋ New group".
 - **Right-click in a table** shows the table actions (cut/copy/paste, insert and delete rows and columns, select row/column/table, no fill, header row, borders, properties). Read-only mode keeps the browser's own menu.
 - **GROUPS tab moved to the right**, above PAGES in a teal colour; both start where the page starts.
 - GROUPS / PAGES tabs are smaller and more compact.
+- **Read-only bar** shows for about 4 seconds when Read only is turned on (and again if you try to edit), then hides itself.
