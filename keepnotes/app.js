@@ -342,7 +342,7 @@ function renderSections() {
         el('button', { text: '⋯', title: 'Group menu', 'aria-label': 'Group menu', 'aria-haspopup': 'menu', onclick: (e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); groupMenu(r.left, r.bottom + 4, s); } }))));
   });
   $('#addSection').disabled = !S.nb;
-  drawGroupBtn(); fitTabs();
+  drawGroupBtn(); fitTabs(); if (typeof groupRail !== 'undefined' && groupRail.classList.contains('open')) drawGroupList();
 }
 // When the group tabs do not fit, they fold into one button: the open group's name, with a list of all groups.
 const grpBtn = el('button', { id: 'grpBtn', type: 'button', class: 'hidden', title: 'All groups', 'aria-haspopup': 'menu' });
@@ -2822,12 +2822,22 @@ try { applyRO(localStorage.getItem('kn-readonly') === '1'); } catch { applyRO(fa
   const app = window.AndroidBridge;
   if (app && app.zoomIn) {
     const pct = el('button', { type: 'button', id: 'zoomPct', title: 'Back to 100%', text: '100%' });
+    // The phone's own zoom stops at 100% (the page is exactly as wide as the screen). To see more than that, the page is
+    // laid out wider than the screen (a wider "viewport"), which the phone then shows scaled down.
+    const vp = document.querySelector('meta[name=viewport]'), VP100 = vp.content;
+    let kz = 1, shown = 1;   // kz: how far the page is zoomed out (0.5 to 1); shown: what the phone reports
+    const setOut = (v) => {
+      kz = Math.min(1, Math.max(0.5, Math.round(v * 10) / 10));
+      vp.content = kz >= 1 ? VP100 : 'width=' + Math.round(screen.width / kz) + ', initial-scale=' + kz + ', minimum-scale=' + kz + ', maximum-scale=5, user-scalable=yes, viewport-fit=cover';
+      shown = kz; pct.textContent = Math.round(kz * 100) + '%';   // the phone confirms the real scale a moment later
+    };
     const ctl = el('div', { id: 'zoomCtl' },
-      el('button', { type: 'button', title: 'Zoom out', 'aria-label': 'Zoom out', text: '−', onclick: () => app.zoomOut() }), pct,
-      el('button', { type: 'button', title: 'Zoom in', 'aria-label': 'Zoom in', text: '+', onclick: () => app.zoomIn() }));
-    pct.onclick = () => app.zoomReset();
+      el('button', { type: 'button', title: 'Zoom out', 'aria-label': 'Zoom out', text: '−', onclick: () => { if (shown > kz * 1.03) app.zoomOut(); else setOut(kz - 0.1); } }), pct,
+      el('button', { type: 'button', title: 'Zoom in', 'aria-label': 'Zoom in', text: '+', onclick: () => { if (kz < 1 && shown <= kz * 1.03) setOut(kz + 0.1); else app.zoomIn(); } }));
+    pct.onclick = () => { setOut(1); setTimeout(() => app.zoomReset(), 350); };
     document.body.append(ctl);
-    window.keepnoteZoom = (scale, base) => { pct.textContent = Math.round((scale / (base || 1)) * 100) + '%'; };
+    window.keepnoteZoomOut = setOut;
+    window.keepnoteZoom = (scale, base) => { shown = scale / (base || 1); pct.textContent = Math.round(shown * 100) + '%'; };
   }
 }
 
@@ -3153,6 +3163,36 @@ document.addEventListener('pointerdown', (e) => { if (pageRail.classList.contain
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') showPages(false); });
 window.addEventListener('resize', () => { if (pageRail.classList.contains('open')) showPages(true); });
 drawRail();
+
+// ---------- GROUPS rail (on the left, like PAGES on the right) ----------
+const groupRail = el('nav', { id: 'groupRail' });
+groupRail.setAttribute('aria-label', 'Groups');
+const groupList = el('aside', { id: 'groupList', role: 'menu' });
+const groupRailBtn = el('button', { type: 'button', title: 'Show all groups', 'aria-expanded': 'false', onclick: () => showGroups(!groupRail.classList.contains('open')) },
+  el('span', { class: 'bars', text: '📁' }), el('span', { class: 'lbl' }, ...[...'GROUPS'].map((c) => el('span', { text: c }))));
+groupRail.append(groupRailBtn); $('#pageCol').append(groupRail); document.body.append(groupList);
+function drawGroupList() {
+  const mine = S.tree.sections.filter((s) => s.notebook_id === S.nb);
+  groupList.replaceChildren(
+    el('div', { class: 'ghead', text: 'Groups' }),
+    ...mine.map((s) => el('div', { class: 'grow' + (s.id === S.sec ? ' on' : ''), style: '--c:' + s.color, role: 'menuitem', tabindex: '0',
+      onclick: () => { showGroups(false); selectSection(s.id); } },
+      el('span', { class: 'dot' }), el('span', { class: 'nm' }, ...lockPrefix('section', s), s.name),
+      el('button', { type: 'button', class: 'gmore', title: 'Group menu', 'aria-label': 'Group menu', text: '⋯', onclick: (e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); groupMenu(r.left, r.bottom + 4, s); } }))),
+    mine.length ? '' : el('div', { class: 'gnone', text: 'No groups yet' }),
+    el('button', { type: 'button', class: 'gadd', text: '＋ New group', ...(S.nb ? {} : { disabled: true }), onclick: () => { showGroups(false); $('#addSection').click(); } }));
+}
+function showGroups(on) {
+  if (on) {
+    drawGroupList(); const r = groupRail.getBoundingClientRect();
+    groupList.style.top = r.top + 'px'; groupList.style.left = r.right + 4 + 'px'; groupList.style.maxHeight = innerHeight - r.top - 8 + 'px';
+  }
+  groupList.classList.toggle('open', on); groupRail.classList.toggle('open', on); groupRailBtn.setAttribute('aria-expanded', String(on));
+  if (on) groupList.querySelector('.grow.on')?.scrollIntoView({ block: 'nearest' });
+}
+document.addEventListener('pointerdown', (e) => { if (groupRail.classList.contains('open') && !e.target.closest('#groupRail,#groupList,#ctxMenu,#modal,#moveDlg')) showGroups(false); }, true);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') showGroups(false); });
+window.addEventListener('resize', () => { if (groupRail.classList.contains('open')) showGroups(true); });
 
 start();
 
