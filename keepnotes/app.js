@@ -2085,7 +2085,7 @@ async function settingsChanged() {
   const id = S.nb, e = auto.get(id);
   const allowed = e?.handle ? allowWrite(e) : true;   // ask first, while the click still counts
   await rememberSettings(id);
-  if (e && (await allowed)) autoRun(id);
+  if (e && (await allowed)) { e.dirty = true; autoRun(id); }   // the setting is part of the file, so write it even if nothing else changed
 }
 async function rememberSettings(id, autosave) {
   if (!id) return;

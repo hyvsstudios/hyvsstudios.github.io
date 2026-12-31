@@ -104,3 +104,4 @@ Autosave by default: the first time you edit a notebook that is not saved to a f
 - **GROUPS tab moved to the right**, above PAGES in a teal colour; both start where the page starts.
 - GROUPS / PAGES tabs are smaller and more compact.
 - **Read-only bar** shows for about 4 seconds when Read only is turned on (and again if you try to edit), then hides itself.
+- **Read only is remembered with the notebook:** switching Read only (or theme / page colour) on or off is now written into the .keepnote file straight away, so it comes back the same way when you open the file again, including on another device.
